@@ -21,7 +21,7 @@ import de.robv.android.xposed.XposedBridge;
 public final class Neko {
 
     public static final String TAG = "NekoScript";
-    public static final String VERSION = "0.1.0";
+    public static final String VERSION = "0.1.1";
     public static final String PKG_QQ = "com.tencent.mobileqq";
     public static final String PKG_TIM = "com.tencent.tim";
 
