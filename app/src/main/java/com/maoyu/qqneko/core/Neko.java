@@ -21,7 +21,7 @@ import de.robv.android.xposed.XposedBridge;
 public final class Neko {
 
     public static final String TAG = "NekoScript";
-    public static final String VERSION = "0.1.1";
+    public static final String VERSION = "0.1.3";
     public static final String PKG_QQ = "com.tencent.mobileqq";
     public static final String PKG_TIM = "com.tencent.tim";
 
@@ -33,6 +33,7 @@ public final class Neko {
 
     private static final Object LOG_LOCK = new Object();
     private static final long LOG_LIMIT = 512L * 1024L;
+    private static volatile boolean sRootReady;
 
     private Neko() {
     }
@@ -53,25 +54,103 @@ public final class Neko {
         log("init pkg=" + sPkg + " ver=" + VERSION + " root=" + sRoot.getAbsolutePath());
     }
 
+    public static boolean rootReady() {
+        return sRootReady;
+    }
+
+    public static void setRootReady(boolean ready) {
+        sRootReady = ready;
+    }
+
+    /**
+     * 挑一个真能写的目录。注意这里的身份是宿主进程（QQ），不是模块自己，
+     * 所以权限取决于 QQ 有没有「所有文件访问」，不能假设 /sdcard 根目录可写。
+     * root 可用时先把候选目录建好、权限放开，省得 QQ 那边因权限吃瘪。
+     */
     private static File resolveRoot(Context ctx) {
+        boolean root = sRootReady;
+
+        // 1. /sdcard/NekoScript —— QQ 拿到 MANAGE_EXTERNAL_STORAGE 时才成功，最好找
+        File direct = new File(Environment.getExternalStorageDirectory(), "NekoScript");
+        if (root) {
+            Root.mkdirs(direct);
+            Root.openUp(direct);
+        }
+        if (writable(direct)) {
+            return direct;
+        }
+        // 2. /sdcard/Android/data/<pkg>/files/NekoScript —— 几乎一定可写，不用任何权限
         try {
-            File base = new File(Environment.getExternalStorageDirectory(), "NekoScript");
-            if (!base.exists()) {
-                base.mkdirs();
-            }
-            File probe = new File(base, ".write-test");
-            if (probe.exists() || probe.createNewFile()) {
-                probe.delete();
-                return base;
+            File ext = ctx.getExternalFilesDir(null);
+            if (ext != null) {
+                File f = new File(ext, "NekoScript");
+                if (root) {
+                    Root.mkdirs(f);
+                    Root.openUp(f);
+                }
+                if (writable(f)) {
+                    return f;
+                }
             }
         } catch (Throwable ignored) {
         }
+        // 3. /data/data/<pkg>/app_neko/NekoScript —— 私有目录，只能 adb 或 root 看
         try {
-            File alt = new File(ctx.getDir("neko", Context.MODE_PRIVATE), "NekoScript");
-            alt.mkdirs();
-            return alt;
-        } catch (Throwable t) {
-            return new File("/data/local/tmp/NekoScript");
+            File priv = new File(ctx.getDir("neko", Context.MODE_PRIVATE), "NekoScript");
+            if (writable(priv)) {
+                return priv;
+            }
+        } catch (Throwable ignored) {
+        }
+        // 4. 兜底
+        File tmp = new File("/data/local/tmp/NekoScript");
+        writable(tmp);
+        return tmp;
+    }
+
+    private static boolean writable(File dir) {
+        try {
+            if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory()) {
+                return false;
+            }
+            File test = new File(dir, ".write-test");
+            if (test.exists() || test.createNewFile()) {
+                test.delete();
+                return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    /**
+     * root 探测完之后重跑一次目录选择：root 能把 /sdcard/NekoScript 建出来并放开权限，
+     * 宿主进程就有机会用上更好找的路径。
+     */
+    public static synchronized void prepareWithRoot() {
+        Context ctx = sContext;
+        if (ctx == null) {
+            return;
+        }
+        sRootReady = Root.available();
+        File chosen = resolveRoot(ctx);
+        if (chosen == null) {
+            return;
+        }
+        if (!chosen.getAbsolutePath().equals(sRoot.getAbsolutePath())) {
+            sRoot = chosen;
+            log("目录切换到 " + chosen.getAbsolutePath());
+        }
+        if (sRootReady) {
+            Root.openUp(sRoot);
+            log("已用 root 放开 " + sRoot.getAbsolutePath() + " 的权限");
+        }
+        for (String name : new String[]{"plugins", "logs", "probe"}) {
+            File dir = new File(sRoot, name);
+            dir.mkdirs();
+            if (sRootReady) {
+                Root.openUp(dir);
+            }
         }
     }
 
@@ -144,6 +223,7 @@ public final class Neko {
     }
 
     public static void append(File file, String line) {
+        boolean written = false;
         synchronized (LOG_LOCK) {
             try {
                 File parent = file.getParentFile();
@@ -161,10 +241,14 @@ public final class Neko {
                 try {
                     fos.write((line + "\n").getBytes(StandardCharsets.UTF_8));
                     fos.flush();
+                    written = true;
                 } finally {
                     fos.close();
                 }
             } catch (Throwable ignored) {
+            }
+            if (!written && sRootReady) {
+                Root.write(file, line + "\n", true);
             }
         }
     }

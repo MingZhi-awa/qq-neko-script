@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!--
+      不需要声明任何权限：模块代码跑在 QQ / TIM 进程里，用的是宿主的权限，
+      在这里写 INTERNET 之类只会误导人。
+    -->
 
     <application
         android:allowBackup="false"
@@ -21,5 +23,9 @@
         <meta-data
             android:name="xposedsharedprefs"
             android:value="true" />
+        <!-- 作用域：指向 res/values/arrays.xml 里的 xposed_scope -->
+        <meta-data
+            android:name="xposedscope"
+            android:resource="@array/xposed_scope" />
     </application>
 </manifest>

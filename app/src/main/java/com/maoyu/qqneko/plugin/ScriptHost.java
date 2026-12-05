@@ -72,6 +72,7 @@ public final class ScriptHost {
             put(cx, scope, "storage", new Storage(dir));
             put(cx, scope, "http", new Net());
             put(cx, scope, "timer", new TimerX(this));
+            put(cx, scope, "root", new RootApi());
             put(cx, scope, "pluginId", id);
             put(cx, scope, "pluginName", name);
             put(cx, scope, "pluginPath", dir.getAbsolutePath());

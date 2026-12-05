@@ -8,7 +8,14 @@ QQ / TIM 的**脚本宿主** Xposed 模块。目标是把 QFun 那套脚本用�
 
 ## 目录结构
 
-运行期目录在 `/sdcard/NekoScript/`（外部存储不可写时回落到模块私有目录）：
+运行期目录按下面顺序挑第一个**写得进去**的（身份是 QQ 进程，取决于 QQ 有没有「所有文件访问」）：
+
+1. `/sdcard/NekoScript/`
+2. `/sdcard/Android/data/<包名>/files/NekoScript/`（不用任何权限，基本一定有）
+3. `/data/data/<包名>/app_neko/NekoScript/`（私有目录，只能 root / adb 看）
+4. `/data/local/tmp/NekoScript/`（兜底）
+
+实际用了哪一条，`logs/neko.log` 第一行会写 `root=...`。
 
 ```
 NekoScript/
@@ -44,6 +51,7 @@ function onMsg(msg) {
 | `storage` | `getString/getInt/getBool/put/remove/all`，落在 data.json |
 | `http` | `get(url[, headers])` / `post(url, body[, headers])`，失败返回 `!ERR ...` |
 | `timer` | `every(ms, "fn")` / `after(ms, "fn")` / `clear(id)` / `clearAll()` |
+| `root` | root 通道：`available()` `exec(cmd)` `read` `write` `append` `mkdirs` `exists` `ls` `rm` `copy` `save(path, content)` |
 | `log` `toast` `send` `sleep` | 便捷函数 |
 | `myUin` `pluginId` `pluginName` `pluginPath` `nekoVersion` | 环境变量 |
 
@@ -83,6 +91,19 @@ QQ 每次大版本都会动内部类名，所以模块带了一个探针：启�
 - DexKit 是否初始化成功
 
 装好后打开一次 QQ，把这个文件发出来，就能把"预留"接口一个个标定成真接口。
+
+## root（可选）
+
+模块本身不强制 root，可用时自动接上：
+
+- 启动时探一次 `su -c id`，可用就把 `/sdcard/NekoScript` 建出来并 `chmod 0777`，让宿主进程和文件管理器都能读写
+- 日志/存储直写失败时，兜底改走 root 写，避免脚本目录在不可写位置时整块功能哑掉
+- 脚本里可以用 `root.exec("命令")`、`root.save(path, content)` 之类
+
+要注意的两点：
+
+1. `su` 是从 **QQ 进程**发起的，KernelSU 会把授权记在 QQ 头上。要么给 QQ 永久授权（等于把 root 交给 QQ，自己权衡），要么每次弹框。
+2. 每次 `root.exec` 都是一次 fork，几十毫秒起步。别在 `onMsg` 里高频调，容易卡消息队列，也容易让行为看起来像脚本机器人。
 
 ## 构建
 

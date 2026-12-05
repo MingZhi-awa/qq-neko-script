@@ -26,6 +26,11 @@ public final class Boot {
             @Override
             public void run() {
                 try {
+                    Neko.prepareWithRoot();
+                } catch (Throwable e) {
+                    Neko.log("root 探测失败: " + e);
+                }
+                try {
                     Probe.run();
                 } catch (Throwable e) {
                     Neko.log("probe fail: " + Log.getStackTraceString(e));

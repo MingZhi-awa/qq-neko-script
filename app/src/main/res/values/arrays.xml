@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- LSPosed 从这个数组读作用域，别改成别的名字，manifest 里引用的就是它 -->
+    <string-array name="xposed_scope" translatable="false">
+        <item>com.tencent.mobileqq</item>
+        <item>com.tencent.tim</item>
+    </string-array>
+</resources>
