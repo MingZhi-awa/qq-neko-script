@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application
+        android:allowBackup="false"
+        android:label="Neko 脚本"
+        android:supportsRtl="true" />
+
+    <meta-data
+        android:name="xposedmodule"
+        android:value="true" />
+    <meta-data
+        android:name="xposeddescription"
+        android:value="QQ / TIM 的脚本宿主：比 QFun 更宽的脚本接口，支持事件回调、消息发送、群管理与调试探针" />
+    <meta-data
+        android:name="xposedminversion"
+        android:value="93" />
+</manifest>
